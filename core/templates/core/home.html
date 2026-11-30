@@ -1,54 +1,66 @@
-
 {% extends 'core/base.html' %}
 
 {% block title %}ReClaim - Home{% endblock %}
 
 {% block content %}
 
-    <div class="mb-4">
-        <h2 class="fw-bold">Available Listings</h2>
-        <p class="text-muted">
-            Discover available bottles and cans in your community.
-        </p>
-    </div>
+<div class="mb-4">
+    <h2 class="fw-bold">Available Listings</h2>
+    <p class="text-muted">
+        Discover available bottles and cans in your community.
+    </p>
+</div>
 
-    <div class="row row-cols-2 g-3">
+<div class="row row-cols-2 g-3">
 
-        <!-- Loop through each available listing and display its details -->
-        {% for listing in listings %}
+    <!-- Display each available listing -->
+    {% for listing in listings %}
 
-            <div class="col">
-                <div class="card h-100 shadow-sm">
+        <div class="col">
+            <div class="card h-100 shadow-sm">
 
-                    <div class="card-body">
-
-                        <h5 class="card-title">
-                            {{ listing.title }}
-                        </h5>
-
-                        <h4 class="fw-bold text-success">
-                            €{{ listing.estimated_value }}
-                        </h4>
-
-                        <p class="mb-1">
-                            Quantity: {{ listing.quantity }}
-                        </p>
-
-                        <p class="text-muted small">
-                            {{ listing.description }}
-                        </p>
-
+                <!-- Display the uploaded photograph or placeholder -->
+                {% if listing.image %}
+                    <img src="{{ listing.image.url }}"
+                         class="card-img-top"
+                         alt="{{ listing.title }}"
+                         style="height: 150px; object-fit: cover;">
+                {% else %}
+                    <div class="d-flex align-items-center justify-content-center"
+                         style="height: 150px; background-color: #E1EBE3;">
+                        <i class="bi bi-recycle"
+                           style="font-size: 45px; color: #245C4B;"></i>
                     </div>
+                {% endif %}
+
+                <div class="card-body">
+
+                    <h5 class="card-title">
+                        {{ listing.title }}
+                    </h5>
+
+                    <h4 class="fw-bold text-success">
+                        €{{ listing.estimated_value }}
+                    </h4>
+
+                    <p class="mb-1">
+                        Quantity: {{ listing.quantity }}
+                    </p>
+
+                    <p class="text-muted small mb-0">
+                        {{ listing.description }}
+                    </p>
 
                 </div>
             </div>
+        </div>
 
-        {% empty %}
+    {% empty %}
 
-            <p>No listings are currently available.</p>
+        <p>No listings are currently available.</p>
 
-        {% endfor %}
+    {% endfor %}
 
-    </div>
+</div>
 
 {% endblock %}

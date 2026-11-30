@@ -10,13 +10,23 @@ from django.contrib.auth import get_user_model
 class ListingForm(forms.ModelForm):
     class Meta:
         model = Listing
-        fields = ['title', 'quantity', 'estimated_value', 'description']
+
+        # Include the optional listing photograph
+        # Arrange fields in the order they appear in the listing form
+        fields = [
+            'title',
+            'image',
+            'quantity',
+            'estimated_value',
+            'description'
+        ]
 
         labels = {
             'title': 'Listing Title',
             'quantity': 'Number of Containers',
             'estimated_value': 'Estimated Deposit Value (€)',
             'description': 'Additional Details',
+            'image': 'Listing Photograph',
         }
 
         widgets = {
@@ -37,6 +47,11 @@ class ListingForm(forms.ModelForm):
                 'class': 'form-control',
                 'rows': 3,
                 'placeholder': 'Provide additional information about your containers'
+            }),
+            # Allow selection of supported image formats
+            'image': forms.ClearableFileInput(attrs={
+                'class': 'd-none',
+                'accept': 'image/jpeg,image/png,image/heic,image/heif'
             }),
         }
 

@@ -11,7 +11,7 @@
         <h2 class="fw-bold mb-4">Edit Listing</h2>
 
         <!-- Form populated with the listing's existing details -->
-        <form method="POST" class="card p-4 shadow-sm">
+        <form method="POST" enctype="multipart/form-data" class="card p-4 shadow-sm">
             {% csrf_token %}
 
             {% for field in form %}
@@ -22,6 +22,27 @@
                     </label>
 
                     {{ field }}
+
+                    <!-- Display the current photograph and preview replacements -->
+                    {% if field.name == 'image' %}
+                        <div class="mt-3">
+
+                            {% if listing.image %}
+                                <p class="small text-muted">Current photograph:</p>
+                                <img src="{{ listing.image.url }}"
+                                    alt="Current listing photograph"
+                                    class="img-fluid rounded mb-2"
+                                    style="max-height: 180px;">
+                            {% endif %}
+
+                            <img id="image-preview"
+                                src="#"
+                                alt="New listing photograph preview"
+                                class="img-fluid rounded"
+                                style="max-height: 220px; display: none;">
+
+                        </div>
+                    {% endif %}
 
                     <!-- Display validation errors -->
                     {% for error in field.errors %}
@@ -44,5 +65,23 @@
 
     </div>
 </div>
+
+<script>
+    // Preview a replacement photograph before saving
+    const imageInput = document.getElementById('id_image');
+    const imagePreview = document.getElementById('image-preview');
+
+    imageInput.addEventListener('change', function () {
+        const file = this.files[0];
+
+        if (file) {
+            imagePreview.src = URL.createObjectURL(file);
+            imagePreview.style.display = 'block';
+        } else {
+            imagePreview.style.display = 'none';
+            imagePreview.src = '#';
+        }
+    });
+</script>
 
 {% endblock %}

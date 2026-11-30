@@ -19,6 +19,15 @@ class Listing(models.Model):
         decimal_places=2
     )
     description = models.TextField(blank=True)
+
+    # Optional photograph uploaded by the donor
+    image = models.ImageField(
+        upload_to="listings/",
+        blank=True,
+        null=True
+    )
+
+    # Track listing creation and availability
     created_at = models.DateTimeField(auto_now_add=True)
     is_available = models.BooleanField(default=True)
 

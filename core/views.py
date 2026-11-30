@@ -6,8 +6,90 @@ from django.shortcuts import redirect
 from .forms import ListingForm
 from django.contrib.auth import login
 from .forms import RegisterForm
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
+from io import BytesIO
+from django.core.files.base import ContentFile
+from django.core.exceptions import ValidationError
+import os
 
 
+# Enable Pillow to open HEIF and HEIC photographs
+register_heif_opener()
+
+# Validate and process uploaded listing photographs
+def prepare_listing_image(uploaded_image):
+
+    # Limit uploaded images to 5 MB
+    if uploaded_image.size > 5 * 1024 * 1024:
+        raise ValidationError("Image must be smaller than 5 MB.")
+
+    try:
+        # Open the uploaded photograph
+        image = Image.open(uploaded_image)
+        image_format = image.format
+
+        # Only allow JPEG, PNG and HEIF photographs
+        if image_format not in ['JPEG', 'PNG', 'HEIF']:
+            raise ValidationError(
+                "Only JPEG, PNG and HEIC/HEIF images are allowed."
+            )
+
+        image.load()
+
+        # Correct the photograph's orientation
+        image = ImageOps.exif_transpose(image)
+
+        output = BytesIO()
+
+        # Convert HEIF/HEIC photographs into standard JPEG
+        if image_format == 'HEIF':
+            image = image.convert('RGB')
+            image.save(
+                output,
+                format='JPEG',
+                quality=90,
+                optimize=True
+            )
+            extension = '.jpg'
+
+        elif image_format == 'JPEG':
+            image = image.convert('RGB')
+            image.save(
+                output,
+                format='JPEG',
+                quality=90,
+                optimize=True
+            )
+            extension = '.jpg'
+
+        else:
+            # Preserve PNG transparency where present
+            image.save(
+                output,
+                format='PNG',
+                optimize=True
+            )
+            extension = '.png'
+
+        output.seek(0)
+
+        # Create a clean filename for the processed image
+        filename = os.path.splitext(
+            os.path.basename(uploaded_image.name)
+        )[0]
+
+        return ContentFile(
+            output.read(),
+            name=filename + extension
+        )
+
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise ValidationError(
+            "The uploaded file is not a valid supported image."
+        )
+
+    
 def home(request):
     # Display all available listings on the home page
     listings = Listing.objects.filter(is_available=True)
@@ -23,16 +105,36 @@ def browse(request):
 
 @login_required
 def create_listing(request):
-    # Handle submitted listing information
+
+    # Handle submitted listing information and photographs
     if request.method == 'POST':
-        form = ListingForm(request.POST)
+        form = ListingForm(request.POST, request.FILES)
 
         if form.is_valid():
-            listing = form.save(commit=False)
-            listing.donor = request.user
-            listing.save()
 
-            return redirect('home')
+            uploaded_image = request.FILES.get('image')
+
+            # Validate and process the uploaded photograph
+            if uploaded_image:
+                try:
+                    processed_image = prepare_listing_image(uploaded_image)
+                except ValidationError as error:
+                    form.add_error('image', error)
+                    processed_image = None
+            else:
+                processed_image = None
+
+            if not form.errors:
+                listing = form.save(commit=False)
+                listing.donor = request.user
+
+                if processed_image:
+                    listing.image = processed_image
+
+                listing.save()
+
+                return redirect('home')
+
     else:
         # Display an empty listing form
         form = ListingForm()
@@ -83,7 +185,8 @@ def my_listings(request):
 
 @login_required
 def edit_listing(request, listing_id):
-    # Find the listing, ensuring it belongs to the logged-in user
+
+    # Find the listing and verify ownership
     listing = get_object_or_404(
         Listing,
         id=listing_id,
@@ -91,15 +194,40 @@ def edit_listing(request, listing_id):
     )
 
     if request.method == 'POST':
-        # Populate the form with the submitted changes
-        form = ListingForm(request.POST, instance=listing)
+
+        # Include uploaded files when processing changes
+        form = ListingForm(
+            request.POST,
+            request.FILES,
+            instance=listing
+        )
 
         if form.is_valid():
-            # Update the existing listing
-            form.save()
-            return redirect('my_listings')
+
+            uploaded_image = request.FILES.get('image')
+
+            # Process a replacement photograph if provided
+            if uploaded_image:
+                try:
+                    processed_image = prepare_listing_image(uploaded_image)
+                except ValidationError as error:
+                    form.add_error('image', error)
+                    processed_image = None
+            else:
+                processed_image = None
+
+            if not form.errors:
+                updated_listing = form.save(commit=False)
+
+                if processed_image:
+                    updated_listing.image = processed_image
+
+                updated_listing.save()
+
+                return redirect('my_listings')
+
     else:
-        # Display the form with the listing's current information
+        # Display the listing's existing information
         form = ListingForm(instance=listing)
 
     return render(request, 'core/edit_listing.html', {
